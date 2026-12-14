@@ -1,0 +1,65 @@
+name: Build Agent Phone (x86_64)
+
+on:
+  push:
+    branches: [build-agent-phone-x86_64]
+  workflow_dispatch:
+
+jobs:
+  build_x86_64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: apps/AgentPhone
+        run: xcodegen generate --quiet
+
+      - name: Build AgentPhone (Release, x86_64)
+        working-directory: apps/AgentPhone
+        run: |
+          xcodebuild -project AgentPhone.xcodeproj \
+            -scheme AgentPhone \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath .build/release \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            ARCHS="x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package, ad-hoc sign, and verify x86_64 app
+        working-directory: apps/AgentPhone
+        run: |
+          mkdir -p dist
+          ditto .build/release/Build/Products/Release/AgentPhone.app "dist/Agent Phone.app"
+          codesign --force --sign - \
+            --entitlements Sources/AgentPhone.entitlements \
+            --options runtime \
+            "dist/Agent Phone.app"
+          echo "=== Main binary archs ==="
+          lipo -archs "dist/Agent Phone.app/Contents/MacOS/AgentPhone"
+          lipo -archs "dist/Agent Phone.app/Contents/MacOS/AgentPhone" | grep -qw "x86_64"
+          echo "=== Framework archs ==="
+          find "dist/Agent Phone.app/Contents/Frameworks" -maxdepth 4 -type f -perm +111 | while read -r bin; do
+            echo "$bin: $(lipo -archs "$bin" 2>/dev/null || file "$bin")"
+          done
+          echo "=== Verify codesign ==="
+          codesign --verify --verbose=2 "dist/Agent Phone.app"
+          ditto -c -k --keepParent "dist/Agent Phone.app" dist/Agent-Phone-x86_64.zip
+          ls -lh dist/Agent-Phone-x86_64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-Phone-x86_64
+          path: apps/AgentPhone/dist/Agent-Phone-x86_64.zip
+          retention-days: 14

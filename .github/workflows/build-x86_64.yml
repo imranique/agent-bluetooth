@@ -42,6 +42,8 @@ jobs:
         run: |
           mkdir -p dist
           ditto .build/release/Build/Products/Release/AgentPhone.app "dist/Agent Phone.app"
+          find "dist/Agent Phone.app/Contents/Frameworks" -maxdepth 2 \( -name "*.framework" -o -name "*.dylib" \) -print0 | \
+            xargs -0 -n 1 codesign --force --sign -
           codesign --force --sign - \
             --entitlements Sources/AgentPhone.entitlements \
             --options runtime \
@@ -54,7 +56,7 @@ jobs:
             echo "$bin: $(lipo -archs "$bin" 2>/dev/null || file "$bin")"
           done
           echo "=== Verify codesign ==="
-          codesign --verify --verbose=2 "dist/Agent Phone.app"
+          codesign --verify --deep --verbose=2 "dist/Agent Phone.app"
           ditto -c -k --keepParent "dist/Agent Phone.app" dist/Agent-Phone-x86_64.zip
           ls -lh dist/Agent-Phone-x86_64.zip
 

@@ -7,7 +7,7 @@ on:
 
 jobs:
   build_x86_64:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
 
